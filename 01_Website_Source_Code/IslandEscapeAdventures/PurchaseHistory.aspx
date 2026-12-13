@@ -36,17 +36,17 @@
             <Columns>
                 <asp:BoundField DataField="OrderID"     HeaderText="Order #" />
                 <asp:TemplateField HeaderText="Date">
-                    <ItemTemplate><%# Convert.ToDateTime(Eval("OrderDate")).ToString("dd MMM yyyy HH:mm") %></ItemTemplate>
+                    <ItemTemplate><%#: Convert.ToDateTime(Eval("OrderDate")).ToString("dd MMM yyyy HH:mm") %></ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Items">
-                    <ItemTemplate><%# Eval("ItemCount") %> item(s)</ItemTemplate>
+                    <ItemTemplate><%#: Eval("ItemCount") %> item(s)</ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Total">
-                    <ItemTemplate>Rs <%# string.Format("{0:N2}", Eval("TotalAmount")) %></ItemTemplate>
+                    <ItemTemplate>Rs <%#: string.Format("{0:N2}", Eval("TotalAmount")) %></ItemTemplate>
                 </asp:TemplateField>
                 <asp:BoundField DataField="PaymentStatus" HeaderText="Status" />
                 <asp:TemplateField HeaderText="Card">
-                    <ItemTemplate>**** <%# Eval("CardLastFour") %></ItemTemplate>
+                    <ItemTemplate>**** <%#: Eval("CardLastFour") %></ItemTemplate>
                 </asp:TemplateField>
             </Columns>
             <HeaderStyle CssClass="table-dark" />
@@ -64,11 +64,11 @@
                 <asp:BoundField DataField="Package"   HeaderText="Package" />
                 <asp:BoundField DataField="Category"  HeaderText="Category" />
                 <asp:TemplateField HeaderText="Unit Price">
-                    <ItemTemplate>Rs <%# string.Format("{0:N2}", Eval("UnitPrice")) %></ItemTemplate>
+                    <ItemTemplate>Rs <%#: string.Format("{0:N2}", Eval("UnitPrice")) %></ItemTemplate>
                 </asp:TemplateField>
                 <asp:BoundField DataField="Quantity"  HeaderText="Qty" />
                 <asp:TemplateField HeaderText="Subtotal">
-                    <ItemTemplate>Rs <%# string.Format("{0:N2}", Convert.ToDecimal(Eval("UnitPrice")) * Convert.ToInt32(Eval("Quantity"))) %></ItemTemplate>
+                    <ItemTemplate>Rs <%#: string.Format("{0:N2}", Convert.ToDecimal(Eval("UnitPrice")) * Convert.ToInt32(Eval("Quantity"))) %></ItemTemplate>
                 </asp:TemplateField>
             </Columns>
             <HeaderStyle CssClass="table-dark" />

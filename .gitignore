@@ -6,3 +6,13 @@
 *.sln.docstates
 [Bb]in/
 [Oo]bj/
+
+# Database backups, data files, and local runtime artifacts (V02)
+*.bak
+*.trn
+*.mdf
+*.ldf
+**/App_Data/MailDrop/
+**/App_Data/Logs/
+*.eml
+*.log

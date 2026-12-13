@@ -19,13 +19,16 @@
                 <asp:BoundField DataField="Email"         HeaderText="Email" />
                 <asp:BoundField DataField="Phone"         HeaderText="Phone" />
                 <asp:TemplateField HeaderText="Registered">
-                    <ItemTemplate><%# Convert.ToDateTime(Eval("DateRegistered")).ToString("dd MMM yyyy") %></ItemTemplate>
+                    <ItemTemplate><%#: Convert.ToDateTime(Eval("DateRegistered")).ToString("dd MMM yyyy") %></ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Status">
                     <ItemTemplate>
                         <span class='badge <%# Convert.ToBoolean(Eval("IsActive")) ? "bg-success" : "bg-danger" %>'>
-                            <%# Convert.ToBoolean(Eval("IsActive")) ? "Active" : "Inactive" %>
+                            <%#: Convert.ToBoolean(Eval("IsActive")) ? "Active" : "Inactive" %>
                         </span>
+                        <asp:PlaceHolder runat="server" Visible='<%# Convert.ToBoolean(Eval("IsLocked")) %>'>
+                            <span class="badge bg-warning text-dark ms-1">Locked</span>
+                        </asp:PlaceHolder>
                     </ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Action">
@@ -36,7 +39,15 @@
                             CssClass='<%# Convert.ToBoolean(Eval("IsActive")) ? "btn btn-sm btn-outline-danger" : "btn btn-sm btn-outline-success" %>'
                             CausesValidation="false"
                             OnClientClick='<%# Convert.ToBoolean(Eval("IsActive")) ? "return confirm(\"Deactivate this account?\")" : "return confirm(\"Activate this account?\")" %>'>
-                            <%# Convert.ToBoolean(Eval("IsActive")) ? "Deactivate" : "Activate" %>
+                            <%#: Convert.ToBoolean(Eval("IsActive")) ? "Deactivate" : "Activate" %>
+                        </asp:LinkButton>
+                        <asp:LinkButton runat="server"
+                            Visible='<%# Convert.ToBoolean(Eval("IsLocked")) %>'
+                            CommandName="Unlock"
+                            CommandArgument='<%# Eval("Email") %>'
+                            CssClass="btn btn-sm btn-outline-warning ms-1"
+                            CausesValidation="false">
+                            Unlock
                         </asp:LinkButton>
                     </ItemTemplate>
                 </asp:TemplateField>

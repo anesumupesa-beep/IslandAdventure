@@ -4,6 +4,8 @@
 <div class="container py-5">
     <h2 class="section-title">Shopping Cart</h2>
 
+    <asp:Label ID="lblCartAlert" runat="server" CssClass="alert alert-warning d-block" Visible="false" />
+
     <!-- Empty cart -->
     <asp:Panel ID="pnlEmpty" runat="server" Visible="false" CssClass="text-center py-5">
         <div class="fs-1">Cart</div>
@@ -23,7 +25,7 @@
                 <asp:BoundField DataField="Category"  HeaderText="Category" />
                 <asp:TemplateField HeaderText="Price">
                     <ItemTemplate>
-                        Rs <%# string.Format("{0:N2}", Eval("Price")) %>
+                        Rs <%#: string.Format("{0:N2}", Eval("Price")) %>
                     </ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Qty">
@@ -36,13 +38,13 @@
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Subtotal">
                     <ItemTemplate>
-                        Rs <%# string.Format("{0:N2}", Convert.ToDecimal(Eval("Price")) * Convert.ToInt32(Eval("Quantity"))) %>
+                        Rs <%#: string.Format("{0:N2}", Convert.ToDecimal(Eval("Price")) * Convert.ToInt32(Eval("Quantity"))) %>
                     </ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="">
                     <ItemTemplate>
                         <asp:LinkButton runat="server" CommandName="UpdateQty"
-                            CommandArgument='<%# Eval("PackageID") + "," + "txtQty" %>'
+                            CommandArgument='<%# Eval("PackageID") + ",txtQty" %>'
                             CssClass="btn btn-sm btn-outline-secondary me-1"
                             CausesValidation="false">Update</asp:LinkButton>
                         <asp:LinkButton runat="server" CommandName="Remove"

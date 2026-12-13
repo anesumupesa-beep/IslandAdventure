@@ -1,15 +1,13 @@
 using System;
-using System.Collections.Generic;
-using System.Data;
-using System.Data.SqlClient;
-using System.Web;
+using System.Configuration;
+using System.IO;
+using System.Net.Mail;
 using System.Web.Security;
 
 public partial class Register : System.Web.UI.Page
 {
     protected void Page_Load(object sender, EventArgs e)
     {
-        // Redirect if already logged in
         if (Helpers.IsLoggedIn())
             Response.Redirect("~/Default.aspx");
     }
@@ -18,7 +16,14 @@ public partial class Register : System.Web.UI.Page
     {
         if (!Page.IsValid) return;
 
-        string email = txtEmail.Text.Trim().ToLower();
+        string email = txtEmail.Text.Trim().ToLowerInvariant();
+        string policyError;
+        if (!Helpers.ValidatePasswordPolicy(txtPassword.Text, out policyError))
+        {
+            lblError.Text = policyError;
+            lblError.Visible = true;
+            return;
+        }
 
         IslandEscapeMembershipProvider provider = Membership.Provider as IslandEscapeMembershipProvider;
         if (provider == null)
@@ -35,60 +40,81 @@ public partial class Register : System.Web.UI.Page
             txtPhone.Text.Trim(),
             txtAddress.Text.Trim());
 
-        if (status != MembershipCreateStatus.Success)
+        if (status == MembershipCreateStatus.Success)
         {
-            lblError.Text = GetCreateUserError(status);
-            lblError.Visible = true;
+            AuditLogger.Log("REGISTER_SUCCESS", "Success", "New customer account registered.", null, email);
+            SendRegistrationNotice(email, false);
+            ShowGenericRegistrationConfirmation();
             return;
         }
 
-        // Auto-login after registration
-        LoginUser(email);
-    }
-
-    private void LoginUser(string email)
-    {
-        string sql = "SELECT UserID, FullName, Role FROM Users WHERE Email = @Email AND IsActive = 1";
-        var parameters = new List<SqlParameter> { DBHelper.ParamString("@Email", email, 150) };
-        DataTable dt = DBHelper.ExecuteQuery(sql, parameters);
-
-        if (dt.Rows.Count > 0)
+        if (status == MembershipCreateStatus.DuplicateEmail || status == MembershipCreateStatus.DuplicateUserName)
         {
-            Session["UserID"]   = Convert.ToInt32(dt.Rows[0]["UserID"]);
-            Session["UserName"] = dt.Rows[0]["FullName"].ToString();
-            Session["Role"]     = dt.Rows[0]["Role"].ToString();
-
-            string[] roles = Roles.GetRolesForUser(email);
-            string roleData = roles.Length > 0 ? string.Join(",", roles) : dt.Rows[0]["Role"].ToString();
-
-            FormsAuthenticationTicket ticket = new FormsAuthenticationTicket(
-                1,
-                email,
-                DateTime.Now,
-                DateTime.Now.AddMinutes(30),
-                false,
-                roleData,
-                FormsAuthentication.FormsCookiePath);
-
-            string encryptedTicket = FormsAuthentication.Encrypt(ticket);
-            HttpCookie authCookie = new HttpCookie(FormsAuthentication.FormsCookieName, encryptedTicket);
-            Response.Cookies.Add(authCookie);
+            // Return the exact same HTTP 200 UI response so attackers cannot enumerate registered emails (V11)
+            AuditLogger.Log("REGISTER_DUPLICATE_ATTEMPT", "Ignored", "Registration attempted for an already-registered email.", null, email);
+            SendRegistrationNotice(email, true);
+            ShowGenericRegistrationConfirmation();
+            return;
         }
 
-        Session["FlashMsg"] = "Welcome to Island Escape Adventures! Your account has been created.";
-        Session["FlashCss"] = "alert-success";
-        Response.Redirect("~/Default.aspx");
+        AuditLogger.Log("REGISTER_FAILURE", "Failure", "Registration failed with status: " + status.ToString(), null, email);
+        lblError.Text = GetCreateUserError(status);
+        lblError.Visible = true;
+    }
+
+    private void ShowGenericRegistrationConfirmation()
+    {
+        pnlForm.Visible = false;
+        pnlRegistered.Visible = true;
+    }
+
+    private void SendRegistrationNotice(string recipientEmail, bool alreadyExists)
+    {
+        try
+        {
+            string fromAddress = ConfigurationManager.AppSettings["MailFrom"] ?? "no-reply@islandescape.mu";
+            string smtpHost = ConfigurationManager.AppSettings["SmtpHost"];
+
+            using (MailMessage mail = new MailMessage(fromAddress, recipientEmail))
+            {
+                mail.Subject = "Island Escape Adventures - Account Registration Notice";
+                mail.IsBodyHtml = false;
+                mail.Body = alreadyExists
+                    ? "Hello,\r\n\r\nA registration attempt was made using your email address on Island Escape Adventures.\r\nIf you already have an account, you can sign in or request a password reset link.\r\n"
+                    : "Hello,\r\n\r\nWelcome to Island Escape Adventures! Your customer account has been created and you may now sign in.\r\n";
+
+                using (SmtpClient smtp = new SmtpClient())
+                {
+                    if (!string.IsNullOrWhiteSpace(smtpHost))
+                    {
+                        smtp.Host = smtpHost;
+                    }
+                    else
+                    {
+                        string mailDropDir = Server.MapPath("~/App_Data/MailDrop");
+                        if (!Directory.Exists(mailDropDir))
+                        {
+                            Directory.CreateDirectory(mailDropDir);
+                        }
+                        smtp.DeliveryMethod = SmtpDeliveryMethod.SpecifiedPickupDirectory;
+                        smtp.PickupDirectoryLocation = mailDropDir;
+                    }
+                    smtp.Send(mail);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AuditLogger.Log("MAIL_DELIVERY_WARNING", "Error", "Registration notice email delivery failed: " + ex.Message, null, recipientEmail);
+        }
     }
 
     private string GetCreateUserError(MembershipCreateStatus status)
     {
         switch (status)
         {
-            case MembershipCreateStatus.DuplicateEmail:
-            case MembershipCreateStatus.DuplicateUserName:
-                return "An account with this email already exists.";
             case MembershipCreateStatus.InvalidPassword:
-                return "Password must be at least 6 characters.";
+                return Helpers.PasswordPolicyMessage;
             case MembershipCreateStatus.InvalidEmail:
                 return "Please enter a valid email address.";
             default:

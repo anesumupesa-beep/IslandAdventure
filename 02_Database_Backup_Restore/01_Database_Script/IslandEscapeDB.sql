@@ -25,15 +25,20 @@ GO
 -- TABLE: Users
 -- ============================================================
 CREATE TABLE Users (
-    UserID       INT IDENTITY(1,1) PRIMARY KEY,
-    FullName     NVARCHAR(100)  NOT NULL,
-    Email        NVARCHAR(150)  NOT NULL UNIQUE,
-    PasswordHash NVARCHAR(256)  NOT NULL,
-    Phone        NVARCHAR(20)   NULL,
-    Address      NVARCHAR(250)  NULL,
-    Role         NVARCHAR(20)   NOT NULL DEFAULT 'Customer', -- 'Customer' or 'Admin'
-    IsActive     BIT            NOT NULL DEFAULT 1,
-    DateRegistered DATETIME     NOT NULL DEFAULT GETDATE()
+    UserID                    INT IDENTITY(1,1) PRIMARY KEY,
+    FullName                  NVARCHAR(100)  NOT NULL,
+    Email                     NVARCHAR(150)  NOT NULL UNIQUE,
+    PasswordHash              NVARCHAR(256)  NOT NULL,
+    Phone                     NVARCHAR(20)   NULL,
+    Address                   NVARCHAR(250)  NULL,
+    Role                      NVARCHAR(20)   NOT NULL DEFAULT 'Customer', -- 'Customer' or 'Admin'
+    IsActive                  BIT            NOT NULL DEFAULT 1,
+    MustChangePassword        BIT            NOT NULL DEFAULT 0,
+    FailedLoginCount          INT            NOT NULL DEFAULT 0,
+    FailedLoginWindowStartUtc DATETIME       NULL,
+    LockoutEndUtc             DATETIME       NULL,
+    ActiveSessionToken        NVARCHAR(64)   NULL,
+    DateRegistered            DATETIME       NOT NULL DEFAULT GETDATE()
 );
 GO
 
@@ -71,7 +76,7 @@ CREATE TABLE Orders (
     OrderID        INT IDENTITY(1,1) PRIMARY KEY,
     UserID         INT            NOT NULL REFERENCES Users(UserID),
     OrderDate      DATETIME       NOT NULL DEFAULT GETDATE(),
-    TotalAmount    DECIMAL(10,2)  NOT NULL,
+    TotalAmount    DECIMAL(10,2)  NOT NULL CONSTRAINT CK_Orders_TotalAmount_Positive CHECK (TotalAmount > 0),
     PaymentStatus  NVARCHAR(20)   NOT NULL DEFAULT 'Paid', -- 'Paid', 'Pending'
     CardLastFour   NVARCHAR(4)    NULL
 );
@@ -84,8 +89,8 @@ CREATE TABLE OrderItems (
     OrderItemID  INT IDENTITY(1,1) PRIMARY KEY,
     OrderID      INT            NOT NULL REFERENCES Orders(OrderID),
     PackageID    INT            NOT NULL REFERENCES Packages(PackageID),
-    Quantity     INT            NOT NULL,
-    UnitPrice    DECIMAL(10,2)  NOT NULL
+    Quantity     INT            NOT NULL CONSTRAINT CK_OrderItems_Quantity_Bounds CHECK (Quantity BETWEEN 1 AND 20),
+    UnitPrice    DECIMAL(10,2)  NOT NULL CONSTRAINT CK_OrderItems_UnitPrice_NonNegative CHECK (UnitPrice >= 0)
 );
 GO
 
@@ -104,32 +109,62 @@ CREATE TABLE ContactQueries (
 GO
 
 -- ============================================================
--- SEED DATA: Users
--- Passwords are SHA256 hashes.
--- Admin password:    Admin@123
--- Customer password: Customer@123
--- SHA256("Admin@123")    = e86f78a8a3caf0b60d8e74e5942aa6d86dc150cd3c03338aef25b7d2d7e3acc7
--- SHA256("Customer@123") = 98ec654a8df28f8f0f8f02220483d46916b85017de0b74d8ec755c28cb8539a8
+-- TABLE: PasswordResetTokens (V01 - Single-use out-of-band reset tokens)
 -- ============================================================
-INSERT INTO Users (FullName, Email, PasswordHash, Phone, Address, Role, IsActive)
+CREATE TABLE PasswordResetTokens (
+    TokenID       INT IDENTITY(1,1) PRIMARY KEY,
+    UserID        INT           NOT NULL REFERENCES Users(UserID),
+    TokenHash     NVARCHAR(64)  NOT NULL UNIQUE,
+    CreatedAtUtc  DATETIME      NOT NULL DEFAULT GETUTCDATE(),
+    ExpiresAtUtc  DATETIME      NOT NULL,
+    UsedAtUtc     DATETIME      NULL,
+    RequestIP     NVARCHAR(45)  NULL
+);
+GO
+
+-- ============================================================
+-- TABLE: SecurityAuditLog (V12 - Persistent security event trail)
+-- ============================================================
+CREATE TABLE SecurityAuditLog (
+    AuditID       INT IDENTITY(1,1) PRIMARY KEY,
+    EventTimeUtc  DATETIME       NOT NULL DEFAULT GETUTCDATE(),
+    EventType     NVARCHAR(50)   NOT NULL,
+    Outcome       NVARCHAR(20)   NOT NULL,
+    UserID        INT            NULL,
+    ActorEmail    NVARCHAR(150)  NULL,
+    IPAddress     NVARCHAR(45)   NULL,
+    PagePath      NVARCHAR(260)  NULL,
+    Details       NVARCHAR(1000) NULL
+);
+GO
+
+-- ============================================================
+-- SEED DATA: Users
+-- Passwords stored using salted PBKDF2-HMAC-SHA256 (100,000 iterations).
+-- Plaintext credentials are never stored in scripts or comments (V02/V04).
+-- Initial administrator account enforces MustChangePassword = 1 on first login.
+-- ============================================================
+INSERT INTO Users (FullName, Email, PasswordHash, Phone, Address, Role, IsActive, MustChangePassword)
 VALUES
 (
     'Admin User',
     'admin@islandescape.mu',
-    'e86f78a8a3caf0b60d8e74e5942aa6d86dc150cd3c03338aef25b7d2d7e3acc7',
+    'PBKDF2$SHA256$100000$HNS1Xm3JhQJbLir0N8ZeAw==$wqqYrD74t1Cg3k+Uwo04nsUYVJYfSZHj9yzbHiC6egw=',
     '+230 5900 0001',
     'Port Louis, Mauritius',
     'Admin',
+    1,
     1
 ),
 (
     'Jean-Paul Laborde',
     'jp.laborde@gmail.com',
-    '98ec654a8df28f8f0f8f02220483d46916b85017de0b74d8ec755c28cb8539a8',
+    'PBKDF2$SHA256$100000$OA2cYaxhqiHso8h89+sJfA==$m+LpUbVbVD9JQd2fFMIAm43wmAZUHXQbaYiyGObR688=',
     '+230 5912 3456',
     '14 Rue Desforges, Curepipe, Mauritius',
     'Customer',
-    1
+    1,
+    0
 );
 GO
 

@@ -1,4 +1,5 @@
 using System;
+using System.Web;
 
 public partial class Controls_NavMenu : System.Web.UI.UserControl
 {
@@ -8,7 +9,8 @@ public partial class Controls_NavMenu : System.Web.UI.UserControl
         {
             pnlLoggedIn.Visible = true;
             pnlLoggedOut.Visible = false;
-            lblUserName.Text = Helpers.GetUserName();
+            // HTML-encode user's display name to prevent Stored XSS in navigation bar (V07)
+            lblUserName.Text = HttpUtility.HtmlEncode(Helpers.GetUserName());
         }
         else
         {

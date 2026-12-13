@@ -66,20 +66,20 @@
                 <ItemTemplate>
                     <div class="col-sm-6 col-lg-4">
                         <div class="card package-card">
-                            <img src='<%# Eval("ImageURL") %>'
+                            <img src="<%#: Helpers.SanitizeImageUrl(Eval("ImageURL")) %>"
                                  onerror="this.src='images/packages/default-package.jpg'"
-                                 alt='<%# Eval("Name") %>' class="card-img-top" />
+                                 alt="<%#: Eval("Name") %>" class="card-img-top" />
                             <div class="card-body d-flex flex-column">
-                                <span class="badge bg-primary category-badge mb-2"><%# Eval("Category") %></span>
-                                <h3 class="card-title h5"><%# Eval("Name") %></h3>
+                                <span class="badge bg-primary category-badge mb-2"><%#: Eval("Category") %></span>
+                                <h3 class="card-title h5"><%#: Eval("Name") %></h3>
                                 <p class="card-text text-muted small flex-grow-1">
-                                    <%# Eval("Description").ToString().Length > 100
+                                    <%#: Eval("Description").ToString().Length > 100
                                         ? Eval("Description").ToString().Substring(0, 100) + "..."
                                         : Eval("Description") %>
                                 </p>
                                 <div class="d-flex justify-content-between align-items-center mt-3">
-                                    <span class="price-tag"><%# "Rs " + string.Format("{0:N2}", Eval("Price")) %></span>
-                                    <a href='<%# "PackageDetail.aspx?id=" + Eval("PackageID") %>' class="btn btn-outline-primary btn-sm">View Details</a>
+                                    <span class="price-tag"><%#: "Rs " + string.Format("{0:N2}", Eval("Price")) %></span>
+                                    <a href="<%#: "PackageDetail.aspx?id=" + Eval("PackageID") %>" class="btn btn-outline-primary btn-sm">View Details</a>
                                 </div>
                             </div>
                         </div>
